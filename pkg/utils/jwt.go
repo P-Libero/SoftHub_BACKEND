@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 // Claims 是 Token 的载荷（payload）：自定义字段 + 标准字段（过期时间等）
@@ -28,21 +29,27 @@ func getSecret() ([]byte, error) {
 
 // 签发Token
 
-func GenerateToken(userID uint64, username string, role string) (string, error) {
+func GenerateToken(userID uint64, username string, role string) (token string, jti string, expiresAt time.Time, err error) {
+
 	secret, err := getSecret()
 	if err != nil {
-		return "", err
+		return "", "", time.Time{}, err
 	}
+	now := time.Now()
+	expiresAt = now.Add(tokenTTL)
+	jti = uuid.NewString() //生成一个随机uuid
 	claims := Claims{
 		UserID:    userID,
 		Username:  username,
 		Role:      role,
+		ID:        jti,
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenTTL)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		Issuer:    "SoftHub",
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims) //这里是创建jwt对象
-	return token.SignedString(secret)                          //这里真正进行签发Token
+	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims) //这里是创建jwt对象
+	token, err = t.SignedString(secret)                    //这里真正进行签发Token
+	return
 }
 
 func ParseToken(tokenString string) (*Claims, error) {
